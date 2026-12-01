@@ -68,10 +68,30 @@
 }
 
 .report-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   margin: 0;
   color: #374151;
   font-size: 1.1rem;
   font-weight: 600;
+}
+
+.report-summary p {
+  flex: 1 1 12rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  background-color: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.report-distribution-note {
+  color: #92400e;
+  background-color: #fffbeb;
+  padding: 0.75rem;
+  border-radius: 6px;
+  margin: 0 0 1rem;
 }
 
 .report-section-title {
@@ -287,3 +307,23 @@
 .report-btn:hover {
   background-color: #dd6b20;
 }
+
+/* Invalid threshold and individual academic statuses */
+.report-filter-input[aria-invalid="true"] {
+  border-color: #b91c1c;
+}
+
+.report-filter-error {
+  color: #b91c1c;
+  font-size: 0.875rem;
+  margin: 0 0 1rem;
+}
+
+.report-student-status {
+  font-weight: 600;
+}
+
+.report-student-status[data-status="APPROVED"] { color: #047857; }
+.report-student-status[data-status="IN_FINAL"] { color: #92400e; }
+.report-student-status[data-status="APPROVED_FINAL"] { color: #1d4ed8; }
+.report-student-status[data-status="FAILED"] { color: #b91c1c; }

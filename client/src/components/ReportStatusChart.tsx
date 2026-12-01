@@ -104,13 +104,13 @@ const pointAt = (angle: number) => ({
 });
 
 const PieChart: React.FC<{ rows: ReportStatusChartRow[] }> = ({ rows }) => {
-    // The slices are proportional to the counts, so they always close the circle
-    const sum = rows.reduce((acc, row) => acc + row.count, 0);
+    // The status section only renders the pie when counts cover the enrolled students.
+    // Use the same fraction as the table and bar chart.
     const visible = rows.filter(row => row.count > 0);
 
     let angle = -Math.PI / 2; // starts at 12 o'clock
     const slices = visible.map(row => {
-        const sweep = (row.count / sum) * 2 * Math.PI;
+        const sweep = row.fraction * 2 * Math.PI;
         const start = pointAt(angle);
         const end = pointAt(angle + sweep);
         const path = `M ${CENTER} ${CENTER} L ${start.x} ${start.y} A ${RADIUS} ${RADIUS} 0 ${sweep > Math.PI ? 1 : 0} 1 ${end.x} ${end.y} Z`;

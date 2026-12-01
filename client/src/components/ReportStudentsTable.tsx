@@ -16,6 +16,9 @@ const FILTER_OPTIONS: { type: ReportFilter['type']; label: string }[] = [
     { type: 'BELOW_THRESHOLD', label: 'Final grade below...' },
 ];
 
+const isValidThreshold = (threshold: number): boolean =>
+    Number.isFinite(threshold) && threshold >= 0 && threshold <= 10;
+
 /**
  * Applies a report filter to the student list.
  * "Below" is strict: a student whose grade equals the average/threshold stays out.
@@ -32,8 +35,8 @@ export const filterStudents = (
             return students.filter(student => student.finalGrade < classAverage);
         case 'BELOW_THRESHOLD': {
             const threshold = filter.threshold;
-            // nothing typed yet: do not hide anyone
-            return threshold === undefined
+            // Empty or invalid thresholds do not hide anyone.
+            return threshold === undefined || !isValidThreshold(threshold)
                 ? students
                 : students.filter(student => student.finalGrade < threshold);
         }
@@ -45,8 +48,17 @@ export const filterStudents = (
 
 /** "Students" section of the report: filter bar + table (the class average is its first row under "Below class average"). */
 const ReportStudentsTable: React.FC<ReportStudentsTableProps> = ({ students, studentsAverage }) => {
-    const [filter, setFilter] = useState<ReportFilter>({ type: 'ALL' });
+    const [filterType, setFilterType] = useState<ReportFilter['type']>('ALL');
+    const [thresholdInput, setThresholdInput] = useState('');
+    const [badInput, setBadInput] = useState(false);
 
+    const threshold = thresholdInput === '' ? undefined : Number(thresholdInput);
+    const invalidThreshold = filterType === 'BELOW_THRESHOLD' &&
+        (badInput || (threshold !== undefined && !isValidThreshold(threshold)));
+    const filter: ReportFilter = {
+        type: filterType,
+        threshold: invalidThreshold ? undefined : threshold
+    };
     const visibleStudents = filterStudents(students, filter, studentsAverage);
 
     // The class average is only shown when it is the reference of the filter. It stays visible
@@ -69,7 +81,11 @@ const ReportStudentsTable: React.FC<ReportStudentsTableProps> = ({ students, stu
                             className="report-filter-select"
                             value={filter.type}
                             // changing the type also clears any previous threshold
-                            onChange={(e) => setFilter({ type: e.target.value as ReportFilter['type'] })}
+                            onChange={(e) => {
+                                setFilterType(e.target.value as ReportFilter['type']);
+                                setThresholdInput('');
+                                setBadInput(false);
+                            }}
                         >
                             {FILTER_OPTIONS.map(option => (
                                 <option key={option.type} value={option.type}>{option.label}</option>
@@ -84,12 +100,14 @@ const ReportStudentsTable: React.FC<ReportStudentsTableProps> = ({ students, stu
                                 placeholder="e.g. 5"
                                 min={0}
                                 max={10}
-                                step="0.1"
-                                value={filter.threshold ?? ''}
-                                onChange={(e) => setFilter({
-                                    type: 'BELOW_THRESHOLD',
-                                    threshold: e.target.value === '' ? undefined : Number(e.target.value)
-                                })}
+                                step="any"
+                                value={thresholdInput}
+                                aria-invalid={invalidThreshold}
+                                aria-describedby={invalidThreshold ? 'report-threshold-error' : undefined}
+                                onChange={(e) => {
+                                    setThresholdInput(e.currentTarget.value);
+                                    setBadInput(e.currentTarget.validity.badInput);
+                                }}
                             />
                         )}
 
@@ -97,6 +115,12 @@ const ReportStudentsTable: React.FC<ReportStudentsTableProps> = ({ students, stu
                             Showing {visibleStudents.length} of {students.length}
                         </span>
                     </div>
+
+                    {invalidThreshold && (
+                        <p id="report-threshold-error" className="report-filter-error" role="alert">
+                            Enter a grade between 0 and 10. No grade filter applied.
+                        </p>
+                    )}
 
                     {!showTable ? (
                         <p className="report-empty">No students match this filter</p>
@@ -122,7 +146,11 @@ const ReportStudentsTable: React.FC<ReportStudentsTableProps> = ({ students, stu
                                         <tr key={student.studentId} data-testid="report-student-row">
                                             <td>{student.name}</td>
                                             <td className="report-center">{student.finalGrade.toFixed(1)}</td>
-                                            <td className="report-center">{STATUS_LABELS[student.status]}</td>
+                                            <td className="report-center">
+                                                <span className="report-student-status" data-status={student.status}>
+                                                    {STATUS_LABELS[student.status]}
+                                                </span>
+                                            </td>
                                         </tr>
                                     ))}
                                     {showAverage && visibleStudents.length === 0 && (

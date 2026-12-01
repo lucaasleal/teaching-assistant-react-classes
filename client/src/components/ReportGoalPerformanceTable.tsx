@@ -18,16 +18,16 @@ const ReportGoalPerformanceTable: React.FC<ReportGoalPerformanceTableProps> = ({
                     <table>
                         <thead>
                             <tr>
-                                <th rowSpan={2}>Goal</th>
-                                <th rowSpan={2} className="report-center">Average</th>
+                                <th scope="col" rowSpan={2}>Goal</th>
+                                <th scope="col" rowSpan={2} className="report-center">Average</th>
                                 <th colSpan={GRADES.length} className="report-group-header">
                                     Grade Distribution
                                 </th>
-                                <th rowSpan={2} className="report-center">Evaluated Students</th>
+                                <th scope="col" rowSpan={2} className="report-center">Evaluated Students</th>
                             </tr>
                             <tr>
                                 {GRADES.map(grade => (
-                                    <th key={grade} className="report-center">{grade}</th>
+                                    <th scope="col" key={grade} className="report-center">{grade}</th>
                                 ))}
                             </tr>
                         </thead>

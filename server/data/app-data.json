@@ -69,7 +69,10 @@
               "goal": "Refactoring",
               "grade": "MA"
             }
-          ]
+          ],
+          "averageBeforeFinalExam": null,
+          "averageAfterFinalExam": null,
+          "failedByAbsence": false
         },
         {
           "studentCPF": "55555555555",
@@ -98,7 +101,10 @@
               "goal": "Tests",
               "grade": "MPA"
             }
-          ]
+          ],
+          "averageBeforeFinalExam": null,
+          "averageAfterFinalExam": null,
+          "failedByAbsence": false
         },
         {
           "studentCPF": "22222222222",
@@ -115,7 +121,10 @@
               "goal": "Project Management",
               "grade": "MPA"
             }
-          ]
+          ],
+          "averageBeforeFinalExam": null,
+          "averageAfterFinalExam": null,
+          "failedByAbsence": false
         }
       ]
     },
@@ -166,7 +175,10 @@
               "goal": "Tests",
               "grade": "MA"
             }
-          ]
+          ],
+          "averageBeforeFinalExam": null,
+          "averageAfterFinalExam": null,
+          "failedByAbsence": false
         },
         {
           "studentCPF": "33333333333",
@@ -195,7 +207,10 @@
               "goal": "Refactoring",
               "grade": "MA"
             }
-          ]
+          ],
+          "averageBeforeFinalExam": null,
+          "averageAfterFinalExam": null,
+          "failedByAbsence": false
         }
       ]
     }

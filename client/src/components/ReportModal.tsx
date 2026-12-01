@@ -58,9 +58,10 @@ const ReportModal: React.FC<ReportModalProps> = ({classObj, onClose, onError}) =
                         <p className="report-loading">Loading report...</p>
                     ) : (
                         <>
-                            <p className="report-summary">
-                                Enrolled Students: {report.totalEnrolled}
-                            </p>
+                            <div className="report-summary">
+                                <p>Enrolled Students: {report.totalEnrolled}</p>
+                                <p>Class Average: {report.totalEnrolled === 0 ? '—' : report.studentsAverage.toFixed(1)}</p>
+                            </div>
 
                             <ReportStatusSection
                                 report={report}

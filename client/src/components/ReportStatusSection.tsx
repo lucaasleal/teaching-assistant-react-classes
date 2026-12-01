@@ -34,6 +34,8 @@ const buildStatusRows = (report: ReportData): ReportStatusChartRow[] => {
 const ReportStatusSection: React.FC<{ report: ReportData }> = ({ report }) => {
     const [view, setView] = useState<StatusView>('table');
     const rows = buildStatusRows(report);
+    const statusTotal = rows.reduce((sum, row) => sum + row.count, 0);
+    const hasCompleteDistribution = statusTotal === report.totalEnrolled;
 
     return (
         <div className="report-section">
@@ -54,6 +56,12 @@ const ReportStatusSection: React.FC<{ report: ReportData }> = ({ report }) => {
                     ))}
                 </div>
             </div>
+
+            {!hasCompleteDistribution && (
+                <p className="report-distribution-note" role="status">
+                    Status counts do not match the number of enrolled students. Pie chart is unavailable.
+                </p>
+            )}
 
             {view === 'table' ? (
                 <div className="report-table-container">
@@ -76,9 +84,9 @@ const ReportStatusSection: React.FC<{ report: ReportData }> = ({ report }) => {
                         </tbody>
                     </table>
                 </div>
-            ) : (
+            ) : view === 'bar' || hasCompleteDistribution ? (
                 <ReportStatusChart type={view} rows={rows} />
-            )}
+            ) : null}
         </div>
     );
 };
