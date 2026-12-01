@@ -52,7 +52,11 @@ const Classes: React.FC<ClassesProps> = ({
     onClassUpdated(); // Refresh class data
     onError(''); // Clear any previous errors
   };
-
+  
+  const handleReportClosed = useCallback(() => {
+      setReportModalClass(null);
+  }, []);
+  
   return (
     <div className="classes-container">
       <h2>Class Management</h2>
@@ -83,13 +87,13 @@ const Classes: React.FC<ClassesProps> = ({
           onError={onError}
         />
       )}
-
+      
       {reportModalClass && (
-        <ReportModal
-          classObj={reportModalClass}
-          onClose={() => setReportModalClass(null)}
-          onError={onError}
-        />
+          <ReportModal
+              classObj={reportModalClass}
+              onClose={handleReportClosed}
+              onError={onError}
+          />
       )}
     </div>
   );
