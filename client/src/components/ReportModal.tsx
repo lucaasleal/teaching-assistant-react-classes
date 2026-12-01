@@ -1,8 +1,8 @@
-
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import { Class } from '../types/Class';
 import { ReportData } from '../types/Report';
 import { classService } from '../services/ClassService';
+import { useReportDialog } from '../hooks/useReportDialog';
 import ReportStatusSection from './ReportStatusSection';
 import ReportGoalPerformanceTable from './ReportGoalPerformanceTable';
 import ReportStudentsTable from './ReportStudentsTable';
@@ -14,19 +14,26 @@ interface ReportModalProps {
 }
 
 const ReportModal: React.FC<ReportModalProps> = ({classObj, onClose, onError}) => {
-    const [report, setReport] = useState<ReportData | null>(null);
+    const [loadedReport, setLoadedReport] = useState<{ classId: string; data: ReportData } | null>(null);
+    const report = loadedReport?.classId === classObj.id ? loadedReport.data : null;
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const closeRef = useRef<HTMLButtonElement>(null);
+    const titleId = useId();
+
+    useReportDialog(dialogRef, closeRef, onClose);
 
     useEffect(() => {
         let cancelled = false;
+        setLoadedReport(null);
 
         const loadReport = async () => {
             try {
                 const data = await classService.getClassReport(classObj.id);
                 if (!cancelled)
-                    setReport(data);
+                    setLoadedReport({ classId: classObj.id, data });
             } catch (error) {
                 if (!cancelled) {
-                    onError((error as Error).message);
+                    onError(error instanceof Error && error.message ? error.message : 'Failed to load class report');
                     onClose();
                 }
             }
@@ -41,11 +48,21 @@ const ReportModal: React.FC<ReportModalProps> = ({classObj, onClose, onError}) =
 
     return (
         <div className="report-overlay">
-            <div className="report-modal" data-testid="report-modal">
+            <div
+                ref={dialogRef}
+                className="report-modal"
+                data-testid="report-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={titleId}
+            >
                 <div className="report-modal-header">
-                    <h3>Report of {classObj.topic} ({classObj.year}.{classObj.semester})</h3>
+                    <h3 id={titleId}>Report of {classObj.topic} ({classObj.year}.{classObj.semester})</h3>
                     <button
+                        ref={closeRef}
+                        type="button"
                         className="report-close-btn"
+                        aria-label="Close report"
                         onClick={onClose}
                         title="Close"
                     >
@@ -53,9 +70,9 @@ const ReportModal: React.FC<ReportModalProps> = ({classObj, onClose, onError}) =
                     </button>
                 </div>
 
-                <div className="report-modal-content">
+                <div className="report-modal-content" role="region" aria-label="Report content" tabIndex={0}>
                     {report === null ? (
-                        <p className="report-loading">Loading report...</p>
+                        <p className="report-loading" role="status">Loading report...</p>
                     ) : (
                         <>
                             <div className="report-summary">

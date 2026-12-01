@@ -111,7 +111,7 @@ const ReportStudentsTable: React.FC<ReportStudentsTableProps> = ({ students, stu
                             />
                         )}
 
-                        <span className="report-filter-count">
+                        <span className="report-filter-count" role="status" aria-atomic="true">
                             Showing {visibleStudents.length} of {students.length}
                         </span>
                     </div>
@@ -125,13 +125,13 @@ const ReportStudentsTable: React.FC<ReportStudentsTableProps> = ({ students, stu
                     {!showTable ? (
                         <p className="report-empty">No students match this filter</p>
                     ) : (
-                        <div className="report-table-container">
+                        <div className="report-table-container" role="region" aria-label="Students table" tabIndex={0}>
                             <table>
                                 <thead>
                                     <tr>
-                                        <th>Student</th>
-                                        <th className="report-center">Final Grade</th>
-                                        <th className="report-center">Status</th>
+                                        <th scope="col">Student</th>
+                                        <th scope="col" className="report-center">Final Grade</th>
+                                        <th scope="col" className="report-center">Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>

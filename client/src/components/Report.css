@@ -18,6 +18,8 @@
   width: 90%;
   max-width: 800px;
   max-height: 90vh;
+  max-height: 90dvh;
+  min-width: 0;
   overflow: hidden;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
   display: flex;
@@ -26,6 +28,7 @@
 
 .report-modal-header {
   padding: 1.5rem;
+  flex-shrink: 0;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
   display: flex;
@@ -35,12 +38,17 @@
 
 .report-modal-header h3 {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 1.25rem;
   font-weight: 600;
 }
 
-.report-close-btn {
-  background: none;
+.report-modal .report-close-btn {
+  background-color: transparent;
+  min-width: 0;
+  flex: 0 0 40px;
+  padding: 0;
   border: none;
   color: white;
   font-size: 2rem;
@@ -54,17 +62,25 @@
   transition: background-color 0.2s;
 }
 
-.report-close-btn:hover {
+.report-modal .report-close-btn:hover:not(:disabled) {
   background-color: rgba(255, 255, 255, 0.2);
 }
 
 .report-modal-content {
   padding: 1.5rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  min-width: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+}
+
+.report-modal-content > * {
+  flex-shrink: 0;
+  min-width: 0;
 }
 
 .report-summary {
@@ -103,6 +119,12 @@
 
 .report-table-container {
   overflow-x: auto;
+  max-width: 100%;
+}
+
+.report-table-container th,
+.report-table-container td {
+  overflow-wrap: anywhere;
 }
 
 .report-loading {
@@ -116,6 +138,7 @@
 }
 
 .report-footer {
+  flex-shrink: 0;
   padding: 1rem 1.5rem;
   border-top: 1px solid #e5e7eb;
   color: #6b7280;
@@ -179,6 +202,8 @@
 }
 
 .report-filter-select {
+  min-width: 0;
+  max-width: 100%;
   cursor: pointer;
 }
 
@@ -220,7 +245,8 @@
   overflow: hidden;
 }
 
-.report-view-btn {
+.report-modal .report-view-btn {
+  min-width: 0;
   padding: 0.4rem 0.9rem;
   border: none;
   background-color: white;
@@ -233,18 +259,14 @@
   border-left: 1px solid #d1d5db;
 }
 
-.report-view-btn:hover {
+.report-modal .report-view-btn:hover:not(:disabled) {
   background-color: #f3f4f6;
 }
 
-.report-view-btn.active {
+.report-modal .report-view-btn.active,
+.report-modal .report-view-btn.active:hover:not(:disabled) {
   background-color: #667eea;
   color: white;
-}
-
-.report-view-btn:focus-visible {
-  outline: 2px solid #667eea;
-  outline-offset: -2px;
 }
 
 /* Charts */
@@ -327,3 +349,73 @@
 .report-student-status[data-status="IN_FINAL"] { color: #92400e; }
 .report-student-status[data-status="APPROVED_FINAL"] { color: #1d4ed8; }
 .report-student-status[data-status="FAILED"] { color: #b91c1c; }
+
+/* Keyboard focus and narrow-screen layout, scoped to the report. */
+.report-modal :focus-visible,
+.report-btn:focus-visible {
+  outline: 2px solid #3730a3;
+  outline-offset: 2px;
+}
+
+.report-modal .report-close-btn:focus-visible {
+  outline-color: white;
+}
+
+.report-modal .report-view-btn:focus-visible,
+.report-modal .report-table-container:focus-visible,
+.report-modal .report-modal-content:focus-visible {
+  outline-offset: -2px;
+}
+
+.report-modal .report-view-btn.active:focus-visible {
+  outline-color: #111827;
+}
+
+@media (max-width: 600px), (max-height: 480px) {
+  .report-modal {
+    width: calc(100% - 1rem);
+    max-height: calc(100vh - 1rem);
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .report-modal-header,
+  .report-modal-content,
+  .report-footer {
+    padding: 0.75rem;
+  }
+
+  .report-modal-header h3 {
+    font-size: 1.05rem;
+  }
+
+  .report-summary p {
+    flex-basis: 100%;
+  }
+
+  .report-view-toggle {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .report-modal .report-view-btn {
+    flex: 1 1 auto;
+    padding: 0.5rem;
+  }
+
+  .report-filter {
+    padding: 0.75rem;
+  }
+
+  .report-filter-select {
+    flex: 1 1 10rem;
+  }
+
+  .report-filter-count {
+    margin-left: 0;
+  }
+
+  .report-table-container th,
+  .report-table-container td {
+    padding: 0.5rem;
+  }
+}

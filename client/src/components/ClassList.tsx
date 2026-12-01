@@ -78,7 +78,11 @@ const ClassList: React.FC<ClassListProps> = ({ classes, onEditClass, onClassDele
                     </button>
                     <button
                       className="report-btn"
-                      onClick={() => onViewReport(classObj)}
+                      onClick={event => {
+                        // Some browsers do not focus a button on mouse click.
+                        event.currentTarget.focus();
+                        onViewReport(classObj);
+                      }}
                       title="View report"
                       data-testid={`report-class-${classObj.id}`}
                     >

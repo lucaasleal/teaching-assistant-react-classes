@@ -64,13 +64,13 @@ const ReportStatusSection: React.FC<{ report: ReportData }> = ({ report }) => {
             )}
 
             {view === 'table' ? (
-                <div className="report-table-container">
+                <div className="report-table-container" role="region" aria-label="Students by status table" tabIndex={0}>
                     <table>
                         <thead>
                             <tr>
-                                <th>Metric</th>
-                                <th>Students</th>
-                                <th>Percentage</th>
+                                <th scope="col">Metric</th>
+                                <th scope="col">Students</th>
+                                <th scope="col">Percentage</th>
                             </tr>
                         </thead>
                         <tbody>

@@ -40,7 +40,7 @@ describe('ReportStudentsTable', () => {
     const select = screen.getByRole('combobox', { name: 'Show:' });
     await user.selectOptions(select, 'APPROVED_FINAL');
     expect(shownNames()).toEqual(['Daniel']);
-    expect(screen.getByText('Showing 1 of 4')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 4');
     await user.selectOptions(select, 'ALL');
     expect(shownNames()).toEqual(['Ana', 'Bruno', 'Carla', 'Daniel']);
   });

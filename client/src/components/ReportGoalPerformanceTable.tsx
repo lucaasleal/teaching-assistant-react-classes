@@ -14,7 +14,7 @@ const ReportGoalPerformanceTable: React.FC<ReportGoalPerformanceTableProps> = ({
             {performances.length === 0 ? (
                 <p className="report-empty">No evaluations recorded for this class</p>
             ) : (
-                <div className="report-table-container">
+                <div className="report-table-container" role="region" aria-label="Performance by goal table" tabIndex={0}>
                     <table>
                         <thead>
                             <tr>

@@ -15,7 +15,7 @@ interface ClassesProps {
   onError: (errorMessage: string) => void; // An empty message clears the error shown
 }
 
-/** The Classes tab: class form, class list and the student enrollment modal. */
+/** The Classes tab: class form, class list, enrollment modal and report modal. */
 const Classes: React.FC<ClassesProps> = ({
   classes,
   onClassAdded,
@@ -42,6 +42,15 @@ const Classes: React.FC<ClassesProps> = ({
     loadAllStudents();
   }, [loadAllStudents]);
 
+  const handleViewReport = (classObj: Class) => {
+    onError(''); // A new report request should not retain an earlier error.
+    setReportModalClass(classObj);
+  };
+
+  const handleReportClosed = useCallback(() => {
+    setReportModalClass(null);
+  }, []);
+
   const handleClassUpdated = () => {
     setEditingClass(null);
     onClassUpdated();
@@ -52,11 +61,7 @@ const Classes: React.FC<ClassesProps> = ({
     onClassUpdated(); // Refresh class data
     onError(''); // Clear any previous errors
   };
-  
-  const handleReportClosed = useCallback(() => {
-      setReportModalClass(null);
-  }, []);
-  
+
   return (
     <div className="classes-container">
       <h2>Class Management</h2>
@@ -74,7 +79,7 @@ const Classes: React.FC<ClassesProps> = ({
         onEditClass={setEditingClass}
         onClassDeleted={onClassDeleted}
         onEnrollStudents={setEnrollmentModalClass}
-        onViewReport={setReportModalClass}
+        onViewReport={handleViewReport}
         onError={onError}
       />
 
@@ -87,13 +92,13 @@ const Classes: React.FC<ClassesProps> = ({
           onError={onError}
         />
       )}
-      
+
       {reportModalClass && (
-          <ReportModal
-              classObj={reportModalClass}
-              onClose={handleReportClosed}
-              onError={onError}
-          />
+        <ReportModal
+          classObj={reportModalClass}
+          onClose={handleReportClosed}
+          onError={onError}
+        />
       )}
     </div>
   );

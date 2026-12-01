@@ -26,6 +26,10 @@ export const STATUS_COLORS: Record<StudentStatus, string> = {
 const TEXT_COLOR = '#374151';
 const GRID_COLOR = '#e5e7eb';
 
+// A text alternative containing the values, not just the chart title.
+const describeRows = (rows: ReportStatusChartRow[]): string =>
+    rows.map(row => `${row.label}: ${row.count} (${row.percentage})`).join('; ');
+
 /* ---------------------------------- Bar chart ---------------------------------- */
 
 const BAR_WIDTH = 520;
@@ -33,6 +37,7 @@ const BAR_HEIGHT = 280;
 const PLOT = { left: 44, right: 10, top: 24, bottom: 56 };
 
 const BarChart: React.FC<{ rows: ReportStatusChartRow[] }> = ({ rows }) => {
+    const descriptionId = React.useId();
     const plotWidth = BAR_WIDTH - PLOT.left - PLOT.right;
     const plotHeight = BAR_HEIGHT - PLOT.top - PLOT.bottom;
     const slot = plotWidth / rows.length;
@@ -45,8 +50,10 @@ const BarChart: React.FC<{ rows: ReportStatusChartRow[] }> = ({ rows }) => {
             viewBox={`0 0 ${BAR_WIDTH} ${BAR_HEIGHT}`}
             role="img"
             aria-label="Bar chart of the students by status"
+            aria-describedby={descriptionId}
             data-testid="status-chart-bar"
         >
+            <desc id={descriptionId}>{describeRows(rows)}</desc>
             {/* the vertical axis is the share of the enrolled students */}
             {[0, 0.25, 0.5, 0.75, 1].map(tick => {
                 const y = PLOT.top + plotHeight * (1 - tick);
@@ -82,7 +89,12 @@ const BarChart: React.FC<{ rows: ReportStatusChartRow[] }> = ({ rows }) => {
                             {`${row.count} (${row.percentage})`}
                         </text>
                         <text x={x + barWidth / 2} y={baseline + 20} textAnchor="middle" fontSize="11" fill={TEXT_COLOR}>
-                            {row.label}
+                            {row.label === 'Approved' ? row.label : (
+                                <>
+                                    <tspan x={x + barWidth / 2}>{row.label.split(' ').slice(0, -1).join(' ')}</tspan>
+                                    <tspan x={x + barWidth / 2} dy="13">{row.label.split(' ').slice(-1)[0]}</tspan>
+                                </>
+                            )}
                         </text>
                     </g>
                 );
@@ -104,6 +116,7 @@ const pointAt = (angle: number) => ({
 });
 
 const PieChart: React.FC<{ rows: ReportStatusChartRow[] }> = ({ rows }) => {
+    const descriptionId = React.useId();
     // The status section only renders the pie when counts cover the enrolled students.
     // Use the same fraction as the table and bar chart.
     const visible = rows.filter(row => row.count > 0);
@@ -132,8 +145,10 @@ const PieChart: React.FC<{ rows: ReportStatusChartRow[] }> = ({ rows }) => {
                 viewBox={`0 0 ${PIE_SIZE} ${PIE_SIZE}`}
                 role="img"
                 aria-label="Pie chart of the students by status"
+                aria-describedby={descriptionId}
                 data-testid="status-chart-pie"
             >
+                <desc id={descriptionId}>{describeRows(rows)}</desc>
                 {slices.length === 1 ? (
                     // a single status holds everyone: an arc from a point to itself draws nothing
                     <circle cx={CENTER} cy={CENTER} r={RADIUS} {...segmentProps(slices[0].row)}>

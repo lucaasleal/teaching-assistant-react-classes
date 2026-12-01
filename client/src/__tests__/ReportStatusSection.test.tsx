@@ -17,11 +17,13 @@ describe('ReportStatusSection', () => {
     const cells = within(screen.getByTestId('status-row-APPROVED')).getAllByRole('cell');
     expect(cells.map(cell => cell.textContent)).toEqual(['Approved', '2', '50%']);
     await user.click(screen.getByRole('button', { name: 'Bar chart' }));
+    expect(screen.getByRole('img', { name: 'Bar chart of the students by status' })).toHaveAccessibleDescription('Approved: 2 (50%); In Final Exam: 1 (25%); Approved at Final: 0 (0%); Not Approved: 1 (25%)');
     const bar = screen.getByTestId('chart-segment-APPROVED');
     expect(bar).toHaveAttribute('data-percentage', '50%');
     expect(Number(bar.getAttribute('height'))).toBe(100);
     await user.click(screen.getByRole('button', { name: 'Pie chart' }));
     expect(screen.queryByTestId('status-chart-bar')).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Pie chart of the students by status' })).toHaveAccessibleDescription('Approved: 2 (50%); In Final Exam: 1 (25%); Approved at Final: 0 (0%); Not Approved: 1 (25%)');
     expect(screen.getByTestId('chart-segment-APPROVED')).toHaveAttribute('data-percentage', '50%');
     expect(within(screen.getByRole('list')).getByText('Approved: 2 (50%)')).toBeInTheDocument();
     expect(screen.getByText('Approved at Final: 0 (0%)')).toBeInTheDocument();
