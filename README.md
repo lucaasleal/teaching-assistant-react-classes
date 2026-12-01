@@ -78,11 +78,21 @@ npm run test:client   # client only: components and services (Jest + Testing Lib
 Coverage report for the server: `npm run test:coverage --prefix server`, then
 open `server/coverage/index.html`.
 
-The acceptance tests are separate, because they exercise the running system
-through its interface and through its API with Cucumber and Puppeteer. Start the
-application first, and then, in another terminal:
+The acceptance tests are separate. The report has three complementary suites:
+
+| Tag | Scope | Instructions |
+| --- | --- | --- |
+| `@report-gui` | Real browser, controlled HTTP fixtures | [GUI tests](client/REPORT_GUI_TESTING.md) |
+| `@report-service` | Real Express API and domain (Supertest) | [Service tests](server/REPORT_SERVICE_TESTING.md) |
+| `@report-e2e` | Real browser and HTTP API, isolated in memory | [End-to-end tests](client/REPORT_E2E_TESTING.md) |
+
+For the full acceptance suite, first prepare the dedicated E2E build (Bash/Cygwin).
+The other features may modify data in the development server; use disposable
+academic data when running them. Start the application in one terminal and run
+the acceptance tests in another:
 
 ```bash
+BUILD_PATH=build-report-e2e REACT_APP_API_URL=. npm run build --prefix client
 npm run dev           # terminal 1: client and server running
 npm run test:cucumber # terminal 2: the acceptance tests
 ```
@@ -201,7 +211,7 @@ always returned formatted as `000.000.000-00`. A class is identified by
 | `POST`   | `/api/classes`                | Creates a class (`topic`, `semester`, `year`)   |
 | `PUT`    | `/api/classes/:id`            | Updates `topic`, `semester` and `year`          |
 | `DELETE` | `/api/classes/:id`            | Removes a class                                 |
-| `GET`    | `/api/classes/:id/report`     | Statistics report (not implemented yet)         |
+| `GET`    | `/api/classes/:id/report`     | Class performance statistics (400 without grades, 404 if not found) |
 | `POST`   | `/api/classes/gradeImport/:id`| Grade import (not implemented yet, answers 501) |
 
 ### Enrollments and evaluations

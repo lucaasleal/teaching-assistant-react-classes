@@ -13,3 +13,6 @@ coverage/
 tmp_data/
 # macOS metadata
 .DS_Store
+
+# Isolated production build for report end-to-end tests
+client/build-report-e2e/

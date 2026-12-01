@@ -1,4 +1,9 @@
 import request from 'supertest';
+import express from 'express';
+import { Server } from 'http';
+import { AddressInfo } from 'net';
+import { existsSync } from 'fs';
+import { join } from 'path';
 import { createApp } from '../../app';
 import { Class } from '../../models/Class';
 import { Classes } from '../../models/Classes';
@@ -110,6 +115,30 @@ export class ReportServiceSession {
       students: this.students.getAllStudents().map(student => student.toJSON()),
       classes: this.classes.getAllClasses().map(classObj => classObj.toJSON())
     });
+  }
+
+  /** Serve a real, same-origin React build and API on an isolated loopback port. */
+  async startBrowserServer(buildDirectory: string): Promise<{ server: Server; url: string }> {
+    if (!existsSync(join(buildDirectory, 'index.html'))) {
+      throw new Error('Missing report E2E build. See client/REPORT_E2E_TESTING.md.');
+    }
+    // Only the test application gets this static host. connect-src prevents a
+    // wrongly configured build from accessing a real development API.
+    this.app.use((_req, res, next) => {
+      res.setHeader('Content-Security-Policy', "connect-src 'self'");
+      next();
+    });
+    this.app.use(express.static(buildDirectory));
+    const server = await new Promise<Server>((resolve, reject) => {
+      const listening = this.app.listen(0, '127.0.0.1');
+      listening.once('error', reject);
+      listening.once('listening', () => {
+        listening.removeListener('error', reject);
+        resolve(listening);
+      });
+    });
+    const { port } = server.address() as AddressInfo;
+    return { server, url: `http://127.0.0.1:${port}` };
   }
 
   async getReport(path: string) {

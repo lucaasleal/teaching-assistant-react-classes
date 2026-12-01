@@ -61,9 +61,10 @@ geometry checks intentionally depend on the current SVG representation.
 
 These tests establish evidence about **GUI behavior with controlled HTTP
 responses**, not about the server's academic rules or persistence. Real
-service-acceptance tests and a separate end-to-end suite without the stubs will
-be needed once the report generator is implemented. Do not remove the report
-fixtures just to make this GUI suite depend on live academic data.
+service-acceptance tests and a separate end-to-end suite without the stubs are
+available in [the service guide](../server/REPORT_SERVICE_TESTING.md) and
+[the E2E guide](REPORT_E2E_TESTING.md). Do not remove the report fixtures just to
+make this GUI suite depend on live academic data.
 
 The existing report Jest tests remain complementary and can be run with:
 

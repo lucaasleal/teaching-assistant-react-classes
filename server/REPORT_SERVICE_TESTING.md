@@ -24,10 +24,10 @@ Use the existing corrected Cucumber script in the client workspace. Do not add `
 - `When`: Supertest sends GET requests to the real Express application returned by `createApp`. No mock of `Report`, router or error middleware is used. Supertest manages the temporary HTTP listener; no fixed server port is needed.
 - `Then`: compare status, JSON content type, scalar values with their actual types, exact student and goal arrays irrespective of order, exact error body, and the timestamp within the request interval. State snapshots compare all stored students, classes, weights and enrollments for the scenarios requiring a read-only operation.
 - The repository is `InMemoryOnlyRepository`, so no scenario reads or writes `app-data.json`. The Cucumber World contains only the state of the current scenario. There is no shared browser or persistent server to clean up.
-- The client Cucumber runner loads the server test helper only when a report service scenario starts. This avoids bringing server source into the React compilation graph. The helper is TypeScript loaded through the existing `ts-node/register` configuration.
+- The client Cucumber runner loads the server test helper only when a report service or report E2E scenario starts. This avoids bringing server source into the React compilation graph. The helper is TypeScript loaded through the existing `ts-node/register` configuration.
 
 `server/src/__tests__/Report.test.ts` exercises model behavior not tied to HTTP: regeneration after evaluation edits/removals, count consistency, stored-average precedence, non-mutation, independent output, serialization and configured goal points. Existing API regression tests remain in `classes.api.test.ts` and the empty-report model test remains in `models.test.ts`.
 
 The client contract uses a string for `generatedAt` (server domain still uses `Date`); optional comparison fields remain optional. The class service continues to use the common HTTP client. Its Jest tests assert JSON response and server error propagation.
 
-The service suite intentionally does not redefine the comparison-specific metrics or settle the open domain questions documented in the feature. It is not a browser-to-server end-to-end suite. That integration is a separate step.
+The service suite intentionally does not redefine the comparison-specific metrics or settle the open domain questions documented in the feature. It is not a browser-to-server end-to-end suite. For browser-to-server integration, see [the E2E guide](../client/REPORT_E2E_TESTING.md).
