@@ -36,7 +36,11 @@ export interface ReportData {
   notApprovedCount: number;
   evaluationPerformance: EvaluationPerformance[];
   students: StudentEntry[]; 
-  generatedAt: Date;
+  /** UTC timestamp serialized by the server as JSON. */
+  generatedAt: string;
+  failedByGradeCount?: number;
+  failedByAbsenceCount?: number;
+  evaluatedStudentsCount?: number;
 }
 
 export const STATUS_LABELS: Record<StudentStatus, string> = {

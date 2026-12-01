@@ -7,7 +7,7 @@ const report: ReportData = {
   classId: 'ESS-2026-2', topic: 'ESS', year: 2026, semester: 2,
   totalEnrolled: 4, studentsAverage: 6,
   approvedCount: 2, inFinalCount: 1, approvedFinalCount: 0, notApprovedCount: 1,
-  evaluationPerformance: [], students: [], generatedAt: new Date()
+  evaluationPerformance: [], students: [], generatedAt: '2026-11-20T14:30:00.000Z'
 };
 
 describe('ReportStatusSection', () => {

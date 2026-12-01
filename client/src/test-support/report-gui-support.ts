@@ -35,7 +35,7 @@ export function buildReport(className: string, students: StudentEntry[]): Report
     studentsAverage: students.length ? students.reduce((sum, s) => sum + s.finalGrade, 0) / students.length : 0,
     approvedCount: countOf('APPROVED'), inFinalCount: countOf('IN_FINAL'),
     approvedFinalCount: countOf('APPROVED_FINAL'), notApprovedCount: countOf('FAILED'),
-    evaluationPerformance: [], students, generatedAt: new Date(REPORT_DATE)
+    evaluationPerformance: [], students, generatedAt: REPORT_DATE
   };
 }
 

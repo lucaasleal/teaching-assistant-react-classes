@@ -14,7 +14,7 @@ const report: ReportData = {
   totalEnrolled: 1, studentsAverage: 7.25,
   approvedCount: 1, inFinalCount: 0, approvedFinalCount: 0, notApprovedCount: 0,
   evaluationPerformance: [], students: [{ studentId: '1', name: 'Ana', finalGrade: 7.25, status: 'APPROVED' }],
-  generatedAt: new Date()
+  generatedAt: '2026-11-20T14:30:00.000Z'
 };
 
 describe('ReportModal summary', () => {

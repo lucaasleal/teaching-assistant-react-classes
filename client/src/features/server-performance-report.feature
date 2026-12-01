@@ -1,10 +1,10 @@
-@report-service @report-service-pending
+@report-service
 Feature: Class Performance Report Service
   As a client of the Teaching Assistant API
   I want to retrieve the performance report of a class
   So that I can present its academic outcomes and performance by learning goal.
 
-  # Specification only until the service steps are implemented.
+  # Service scenarios use the real Express application with isolated in-memory data.
   # Use a dedicated service tag: @server currently triggers the unrelated
   # student-management cleanup hook against the live server.
   # Each scenario starts with isolated server state. In enrollment tables, a
