@@ -69,7 +69,9 @@ Rule: Viewing and filtering a class performance report
     Scenario: View the class summary and default status table
         When I view the performance report for class "ESS 2026.2"
         Then I should see the performance report for class "ESS 2026.2"
-        And the report summary should show 5 enrolled students and a class average of 6.0
+        And the report summary should show 5 enrolled students
+        And the student table should display the class average 6.0 as its first row
+        And the class average should not be displayed in the report summary
         And I should see the performance report displayed as a "table"
         And the report should display the students by status:
             | status            | students | percentage |
@@ -133,7 +135,8 @@ Rule: Viewing and filtering a class performance report
         When I filter the students by "<status>"
         Then the student list should contain exactly "<students>"
         And the student list should show <count> of 5 students
-        And the report summary should show 5 enrolled students and a class average of 6.0
+        And the report summary should show 5 enrolled students
+        And the student table should display the class average 6.0 as its first row
 
         Examples:
             | status            | students               | count |
@@ -150,9 +153,9 @@ Rule: Viewing and filtering a class performance report
             | student     | final grade | status        |
             | Ana Souza   | 3.0         | Not Approved  |
             | Pedro Alves | 5.0         | In Final Exam |
-        And the student table should display the class average 6.0 as a reference
         And the student list should show 2 of 5 students
-        And the report summary should show 5 enrolled students and a class average of 6.0
+        And the report summary should show 5 enrolled students
+        And the student table should display the class average 6.0 as its first row
 
     @report-pending
     Scenario Outline: Filter students with final grades below a specified threshold
@@ -176,6 +179,7 @@ Rule: Viewing and filtering a class performance report
         Then the student list should show 0 of 5 students
         And the students section should show "No students match this filter"
         And no student rows should be displayed
+        And the student table should display the class average 6.0 as its first row
 
     @report-pending
     Scenario Outline: Enter an invalid grade threshold
@@ -237,7 +241,8 @@ Rule: Viewing and filtering a class performance report
         When the requested performance report becomes available
         Then I should see the performance report for class "ESS 2026.2"
         And the loading message should no longer be displayed
-        And the report summary should show 5 enrolled students and a class average of 6.0
+        And the report summary should show 5 enrolled students
+        And the student table should display the class average 6.0 as its first row
 
 Rule: Special cases of the report interface
 
@@ -266,7 +271,7 @@ Rule: Special cases of the report interface
         When I filter the students by "Below class average"
         Then the student list should show 0 of 2 students
         And no student rows should be displayed
-        And the student table should display the class average 8.0 as a reference
+        And the student table should display the class average 8.0 as its first row
         And the students section should show "No students below the class average"
 
     @report-pending

@@ -46,7 +46,7 @@ export const filterStudents = (
     }
 };
 
-/** "Students" section of the report: filter bar + table (the class average is its first row under "Below class average"). */
+/** "Students" section of the report: filter bar + table (the class average is always its first row). */
 const ReportStudentsTable: React.FC<ReportStudentsTableProps> = ({ students, studentsAverage }) => {
     const [filterType, setFilterType] = useState<ReportFilter['type']>('ALL');
     const [thresholdInput, setThresholdInput] = useState('');
@@ -60,11 +60,6 @@ const ReportStudentsTable: React.FC<ReportStudentsTableProps> = ({ students, stu
         threshold: invalidThreshold ? undefined : threshold
     };
     const visibleStudents = filterStudents(students, filter, studentsAverage);
-
-    // The class average is only shown when it is the reference of the filter. It stays visible
-    // even if nobody is below it, since that is when knowing the average matters most.
-    const showAverage = filter.type === 'BELOW_AVERAGE';
-    const showTable = visibleStudents.length > 0 || showAverage;
 
     return (
         <div className="report-section">
@@ -122,48 +117,44 @@ const ReportStudentsTable: React.FC<ReportStudentsTableProps> = ({ students, stu
                         </p>
                     )}
 
-                    {!showTable ? (
-                        <p className="report-empty">No students match this filter</p>
-                    ) : (
-                        <div className="report-table-container" role="region" aria-label="Students table" tabIndex={0}>
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th scope="col">Student</th>
-                                        <th scope="col" className="report-center">Final Grade</th>
-                                        <th scope="col" className="report-center">Status</th>
+                    <div className="report-table-container" role="region" aria-label="Students table" tabIndex={0}>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Student</th>
+                                    <th scope="col" className="report-center">Final Grade</th>
+                                    <th scope="col" className="report-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr className="report-average-row">
+                                    <td>Class Average</td>
+                                    <td className="report-center">{studentsAverage.toFixed(1)}</td>
+                                    <td></td>
+                                </tr>
+                                {visibleStudents.map(student => (
+                                    <tr key={student.studentId} data-testid="report-student-row">
+                                        <td>{student.name}</td>
+                                        <td className="report-center">{student.finalGrade.toFixed(1)}</td>
+                                        <td className="report-center">
+                                            <span className="report-student-status" data-status={student.status}>
+                                                {STATUS_LABELS[student.status]}
+                                            </span>
+                                        </td>
                                     </tr>
-                                </thead>
-                                <tbody>
-                                    {showAverage && (
-                                        <tr className="report-average-row">
-                                            <td>Class Average</td>
-                                            <td className="report-center">{studentsAverage.toFixed(1)}</td>
-                                            <td></td>
-                                        </tr>
-                                    )}
-                                    {visibleStudents.map(student => (
-                                        <tr key={student.studentId} data-testid="report-student-row">
-                                            <td>{student.name}</td>
-                                            <td className="report-center">{student.finalGrade.toFixed(1)}</td>
-                                            <td className="report-center">
-                                                <span className="report-student-status" data-status={student.status}>
-                                                    {STATUS_LABELS[student.status]}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                    {showAverage && visibleStudents.length === 0 && (
-                                        <tr>
-                                            <td colSpan={3} className="report-center">
-                                                No students below the class average
-                                            </td>
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
+                                ))}
+                                {visibleStudents.length === 0 && (
+                                    <tr>
+                                        <td colSpan={3} className="report-center">
+                                            {filter.type === 'BELOW_AVERAGE'
+                                                ? 'No students below the class average'
+                                                : 'No students match this filter'}
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
                 </>
             )}
         </div>

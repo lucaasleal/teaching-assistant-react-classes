@@ -33,6 +33,29 @@ describe('filterStudents', () => {
 });
 
 describe('ReportStudentsTable', () => {
+  test('always displays the unchanged class average as the first data row, even with no matches', async () => {
+    const user = userEvent.setup();
+    render(<ReportStudentsTable students={students} studentsAverage={average} />);
+    const expectAverageRow = () => {
+      const firstDataRow = within(screen.getByRole('table')).getAllByRole('row')[1];
+      expect(firstDataRow).toHaveClass('report-average-row');
+      expect(within(firstDataRow).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['Class Average', '5.5', '']);
+      expect(firstDataRow).not.toHaveAttribute('data-testid', 'report-student-row');
+    };
+    const select = screen.getByRole('combobox');
+    expectAverageRow();
+    for (const filter of ['APPROVED', 'IN_FINAL', 'APPROVED_FINAL', 'FAILED', 'BELOW_AVERAGE', 'BELOW_THRESHOLD', 'ALL']) {
+      await user.selectOptions(select, filter);
+      expectAverageRow();
+    }
+    await user.selectOptions(select, 'BELOW_THRESHOLD');
+    await user.type(screen.getByRole('spinbutton'), '0');
+    expectAverageRow();
+    expect(shownNames()).toEqual([]);
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 0 of 4');
+    expect(screen.getByText('No students match this filter')).toBeInTheDocument();
+  });
+
   test('filters by status, shows the count and restores the full list', async () => {
     const user = userEvent.setup();
     render(<ReportStudentsTable students={students} studentsAverage={average} />);

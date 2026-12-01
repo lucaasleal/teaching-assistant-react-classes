@@ -166,12 +166,12 @@
   border-radius: 6px;
 }
 
-/* Class average: first row of the students table (only under "Below class average") */
+/* Class average: first row of the students table, regardless of filter */
 .report-average-row td {
-  background-color: #f8fafc;
-  border-bottom: 2px solid #e2e8f0;
+  background-color: #e8eefc;
+  border-bottom: 2px solid #c7d2fe;
   font-weight: 600;
-  color: #374151;
+  color: #334155;
 }
 
 /* Filter bar of the students table */

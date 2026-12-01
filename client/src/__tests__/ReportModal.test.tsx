@@ -18,18 +18,24 @@ const report: ReportData = {
 };
 
 describe('ReportModal summary', () => {
-  test('shows enrollment count and the supplied class average', async () => {
+  test('shows enrollment count and the class average only in the first student table row', async () => {
     (classService.getClassReport as jest.Mock).mockResolvedValue(report);
     render(<ReportModal classObj={softwareEngineering} onClose={jest.fn()} onError={jest.fn()} />);
     expect(await screen.findByText('Enrolled Students: 1')).toBeInTheDocument();
-    expect(screen.getByText('Class Average: 7.3')).toBeInTheDocument();
+    const summary = screen.getByText('Enrolled Students: 1').closest('.report-summary');
+    expect(summary).not.toHaveTextContent('Class Average');
+    const table = within(screen.getByRole('region', { name: 'Students table' })).getByRole('table');
+    const averageRow = within(table).getAllByRole('row')[1];
+    expect(within(averageRow).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['Class Average', '7.3', '']);
+    expect(screen.getAllByText(/Class Average/i, { selector: 'td' })).toHaveLength(1);
   });
 
   test('does not show a zero average as a calculated average for an empty class', async () => {
     (classService.getClassReport as jest.Mock).mockResolvedValue({ ...report, totalEnrolled: 0, studentsAverage: 0, approvedCount: 0, students: [] });
     render(<ReportModal classObj={softwareEngineering} onClose={jest.fn()} onError={jest.fn()} />);
     expect(await screen.findByText('Enrolled Students: 0')).toBeInTheDocument();
-    expect(screen.getByText('Class Average: —')).toBeInTheDocument();
+    expect(screen.getByText('No students enrolled in this class')).toBeInTheDocument();
+    expect(screen.queryByText(/Class Average/i)).not.toBeInTheDocument();
   });
 });
 
