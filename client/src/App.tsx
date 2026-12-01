@@ -7,6 +7,7 @@ import StudentsTab from './components/StudentsTab';
 import Evaluations from './components/Evaluations';
 import Classes from './components/Classes';
 import './App.css';
+import './components/Report.css';
 
 type TabType = 'students' | 'evaluations' | 'classes';
 

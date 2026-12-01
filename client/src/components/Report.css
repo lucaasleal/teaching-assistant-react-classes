@@ -1,0 +1,289 @@
+/* Report modal (copy of the enrollment modal styles, so each can change on its own) */
+.report-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.report-modal {
+  background-color: white;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 800px;
+  max-height: 90vh;
+  overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+}
+
+.report-modal-header {
+  padding: 1.5rem;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.report-modal-header h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.report-close-btn {
+  background: none;
+  border: none;
+  color: white;
+  font-size: 2rem;
+  cursor: pointer;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s;
+}
+
+.report-close-btn:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.report-modal-content {
+  padding: 1.5rem;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.report-summary {
+  margin: 0;
+  color: #374151;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.report-section-title {
+  margin: 0 0 1rem 0;
+  color: #374151;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.report-table-container {
+  overflow-x: auto;
+}
+
+.report-loading {
+  color: #6b7280;
+  font-style: italic;
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+  background-color: #f9fafb;
+  border-radius: 6px;
+}
+
+.report-footer {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #e5e7eb;
+  color: #6b7280;
+  font-size: 0.875rem;
+  text-align: right;
+}
+
+/* Table with grouped header (Performance by Goal) */
+.report-group-header {
+  text-align: center;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.report-center {
+  text-align: center;
+}
+
+.report-empty {
+  color: #6b7280;
+  font-style: italic;
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+  background-color: #f9fafb;
+  border-radius: 6px;
+}
+
+/* Class average: first row of the students table (only under "Below class average") */
+.report-average-row td {
+  background-color: #f8fafc;
+  border-bottom: 2px solid #e2e8f0;
+  font-weight: 600;
+  color: #374151;
+}
+
+/* Filter bar of the students table */
+.report-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  background-color: #f8fafc;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+}
+
+.report-filter label {
+  font-weight: 500;
+  color: #374151;
+}
+
+.report-filter-select,
+.report-filter-input {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 1rem;
+  background-color: white;
+}
+
+.report-filter-select {
+  cursor: pointer;
+}
+
+.report-filter-input {
+  width: 6rem;
+}
+
+.report-filter-select:focus,
+.report-filter-input:focus {
+  outline: 2px solid #667eea;
+  outline-offset: 2px;
+  border-color: #667eea;
+}
+
+.report-filter-count {
+  margin-left: auto;
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+/* Section header with the view switcher (table / bar chart / pie chart) */
+.report-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.report-section-header .report-section-title {
+  margin: 0;
+}
+
+.report-view-toggle {
+  display: inline-flex;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.report-view-btn {
+  padding: 0.4rem 0.9rem;
+  border: none;
+  background-color: white;
+  color: #374151;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.report-view-btn + .report-view-btn {
+  border-left: 1px solid #d1d5db;
+}
+
+.report-view-btn:hover {
+  background-color: #f3f4f6;
+}
+
+.report-view-btn.active {
+  background-color: #667eea;
+  color: white;
+}
+
+.report-view-btn:focus-visible {
+  outline: 2px solid #667eea;
+  outline-offset: -2px;
+}
+
+/* Charts */
+.report-chart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+}
+
+.report-chart-svg {
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+}
+
+.report-chart-svg.pie {
+  max-width: 260px;
+}
+
+.report-chart-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  color: #374151;
+}
+
+.report-chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.report-chart-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+ 
+/* Update report button in table */
+.report-btn {
+  background-color: #ed8936;
+  color: white;
+  border: none;
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-left: 0.5rem;
+  transition: background-color 0.2s;
+  min-width: auto;
+}
+
+.report-btn:hover {
+  background-color: #dd6b20;
+}
