@@ -46,13 +46,12 @@ Scenario: Change the visualization chart format for the class performance report
     When I request to view the performance report as a "pie chart"
     Then I should see the performance report displayed as a "pie chart"
     And the chart should represent the students by status as:
-        | status        | students | percentage |
-        | Approved      | 2        | 50%        |
-        | In Final Exam | 1        | 25%        |
-        | Not Approved  | 1        | 25%        |
+        | status            | students | percentage |
+        | Approved          | 2        | 50%        |
+        | In Final Exam     | 1        | 25%        |
+        | Approved at Final | 0        | 0%         |
+        | Not Approved      | 1        | 25%        |
 
-# New scenarios are specified but not automated yet. Remove @report-pending
-# as their step definitions are implemented and validated.
 Rule: Viewing and filtering a class performance report
 
     Background:
@@ -65,13 +64,13 @@ Rule: Viewing and filtering a class performance report
             | Bruno Melo  | 6.0         | Approved at Final |
         And I am at the "Classes" page
 
-    @report-pending
     Scenario: View the class summary and default status table
         When I view the performance report for class "ESS 2026.2"
         Then I should see the performance report for class "ESS 2026.2"
         And the report summary should show 5 enrolled students
         And the student table should display the class average 6.0 as its first row
         And the class average should not be displayed in the report summary
+        And the class average row should be visually highlighted
         And I should see the performance report displayed as a "table"
         And the report should display the students by status:
             | status            | students | percentage |
@@ -79,11 +78,10 @@ Rule: Viewing and filtering a class performance report
             | In Final Exam     | 1        | 20%        |
             | Approved at Final | 1        | 20%        |
             | Not Approved      | 1        | 20%        |
-        And the report should show its generation date and time
+        And the report should show its generation date and time as "2026-11-20T14:30:00.000Z"
         And the student filter should be "All students"
         And the student list should show 5 of 5 students
 
-    @report-pending
     Scenario: View performance metrics for each learning goal
         Given the class "ESS 2026.2" has the following performance metrics by goal:
             | goal         | average | MANA | MPA | MA | evaluated students |
@@ -95,7 +93,6 @@ Rule: Viewing and filtering a class performance report
             | Requirements | 6.5     | 1    | 1   | 2  | 4                  |
             | Design       | 8.0     | 0    | 2   | 3  | 5                  |
 
-    @report-pending
     Scenario: View a report without performance metrics by goal
         Given the class "ESS 2026.2" has no performance metrics by goal available
         When I view the performance report for class "ESS 2026.2"
@@ -104,7 +101,6 @@ Rule: Viewing and filtering a class performance report
         And no performance by goal table should be displayed
         And the student list should show 5 of 5 students
 
-    @report-pending
     Scenario: Switch from the default table to a bar chart
         Given I am viewing the performance report for class "ESS 2026.2" as a "table"
         When I request to view the performance report as a "bar chart"
@@ -117,7 +113,6 @@ Rule: Viewing and filtering a class performance report
             | Not Approved      | 1        | 20%        |
         And the status table should not be displayed
 
-    @report-pending
     Scenario: Return from a pie chart to the status table
         Given I am viewing the performance report for class "ESS 2026.2" as a "pie chart"
         When I request to view the performance report as a "table"
@@ -129,7 +124,6 @@ Rule: Viewing and filtering a class performance report
             | Approved at Final | 1        | 20%        |
             | Not Approved      | 1        | 20%        |
 
-    @report-pending
     Scenario Outline: Filter students by academic status
         Given I am viewing the performance report for class "ESS 2026.2" as a "table"
         When I filter the students by "<status>"
@@ -145,7 +139,6 @@ Rule: Viewing and filtering a class performance report
             | Approved at Final | Bruno Melo             | 1     |
             | Not Approved      | Ana Souza              | 1     |
 
-    @report-pending
     Scenario: Filter students with grades below the class average
         Given I am viewing the performance report for class "ESS 2026.2" as a "table"
         When I filter the students by "Below class average"
@@ -157,13 +150,13 @@ Rule: Viewing and filtering a class performance report
         And the report summary should show 5 enrolled students
         And the student table should display the class average 6.0 as its first row
 
-    @report-pending
     Scenario Outline: Filter students with final grades below a specified threshold
         Given I am viewing the performance report for class "ESS 2026.2" as a "table"
         And I have selected the student filter "Final grade below..."
         When I enter "<threshold>" as the grade threshold
         Then the student list should contain exactly "<students>"
         And the student list should show <count> of 5 students
+        And the student table should display the class average 6.0 as its first row
 
         Examples:
             | threshold | students                                                   | count |
@@ -171,7 +164,6 @@ Rule: Viewing and filtering a class performance report
             | 5.5       | Ana Souza, Pedro Alves                                     | 2     |
             | 10        | Ana Souza, João Silva, Maria Costa, Pedro Alves, Bruno Melo | 5     |
 
-    @report-pending
     Scenario: Filter students with no matching results
         Given I am viewing the performance report for class "ESS 2026.2" as a "table"
         And I have selected the student filter "Final grade below..."
@@ -181,7 +173,6 @@ Rule: Viewing and filtering a class performance report
         And no student rows should be displayed
         And the student table should display the class average 6.0 as its first row
 
-    @report-pending
     Scenario Outline: Enter an invalid grade threshold
         Given I am viewing the performance report for class "ESS 2026.2" as a "table"
         And I have selected the student filter "Final grade below..."
@@ -189,13 +180,13 @@ Rule: Viewing and filtering a class performance report
         Then the students section should show "Enter a grade between 0 and 10. No grade filter applied."
         And the student list should contain exactly "Ana Souza, João Silva, Maria Costa, Pedro Alves, Bruno Melo"
         And the student list should show 5 of 5 students
+        And the student table should display the class average 6.0 as its first row
 
         Examples:
             | threshold |
             | -1        |
             | 11        |
 
-    @report-pending
     Scenario: Clear an invalid threshold and recover the filter
         Given I am viewing the performance report for class "ESS 2026.2" as a "table"
         And I have selected the student filter "Final grade below..."
@@ -206,7 +197,6 @@ Rule: Viewing and filtering a class performance report
         And the student list should contain exactly "Ana Souza, João Silva, Maria Costa, Pedro Alves, Bruno Melo"
         And the student list should show 5 of 5 students
 
-    @report-pending
     Scenario: Restore the complete list after filtering by threshold
         Given I am viewing the performance report for class "ESS 2026.2" as a "table"
         And I have selected the student filter "Final grade below..."
@@ -219,7 +209,6 @@ Rule: Viewing and filtering a class performance report
         Then the grade threshold should be empty
         And the student list should show 5 of 5 students
 
-    @report-pending
     Scenario Outline: Close the performance report and return focus to the class
         Given I am viewing the performance report for class "ESS 2026.2" as a "table"
         When I close the performance report using "<method>"
@@ -232,7 +221,6 @@ Rule: Viewing and filtering a class performance report
             | Close button |
             | Escape       |
 
-    @report-pending
     Scenario: Display a loading state before the report is available
         Given the performance report for class "ESS 2026.2" is not immediately available
         When I view the performance report for class "ESS 2026.2"
@@ -246,7 +234,6 @@ Rule: Viewing and filtering a class performance report
 
 Rule: Special cases of the report interface
 
-    @report-pending
     Scenario: View a pie chart when every student has the same status
         Given the class "ESS 2026.2" has the following students and academic statuses:
             | student     | final grade | status   |
@@ -257,10 +244,12 @@ Rule: Special cases of the report interface
         When I request to view the performance report as a "pie chart"
         Then I should see the performance report displayed as a "pie chart"
         And the chart should represent the students by status as:
-            | status   | students | percentage |
-            | Approved | 2        | 100%       |
+            | status            | students | percentage |
+            | Approved          | 2        | 100%       |
+            | In Final Exam     | 0        | 0%         |
+            | Approved at Final | 0        | 0%         |
+            | Not Approved      | 0        | 0%         |
 
-    @report-pending
     Scenario: Filter below the class average when every student equals it
         Given the class "ESS 2026.2" has the following students and academic statuses:
             | student     | final grade | status   |
@@ -274,7 +263,6 @@ Rule: Special cases of the report interface
         And the student table should display the class average 8.0 as its first row
         And the students section should show "No students below the class average"
 
-    @report-pending
     Scenario: Do not display a pie chart for an incomplete status distribution
         Given the class "ESS 2026.2" has the following students and academic statuses:
             | student     | final grade | status   |

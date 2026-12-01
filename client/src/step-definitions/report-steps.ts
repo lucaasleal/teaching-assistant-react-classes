@@ -1,310 +1,469 @@
-import { Given, When, Then, Before, After, DataTable, setDefaultTimeout } from '@cucumber/cucumber';
-import { Browser, Page, launch } from 'puppeteer';
+import { Given, When, Then, Before, After, DataTable, IWorld, setDefaultTimeout } from '@cucumber/cucumber';
+import { Page } from 'puppeteer';
 import expect from 'expect';
-import { ReportData, StudentEntry, StudentStatus, STATUS_LABELS } from '../types/Report';
+import { StudentEntry, StudentStatus, STATUS_LABELS } from '../types/Report';
+import {
+  ReportGuiSession, parseClassName, reportButton, REPORT_MODAL, STUDENT_ROWS,
+  STUDENT_TABLE, STATUS_TABLE, GOAL_TABLE, FILTER, THRESHOLD
+} from '../test-support/report-gui-support';
 
 setDefaultTimeout(30 * 1000);
 
-const baseUrl = 'http://localhost:3004';
-const serverUrl = 'http://localhost:3005';
-
-let browser: Browser;
-let page: Page;
-
-// What the scenario created on the server, so that the After hook can remove it
-let createdClassIds: string[] = [];
-
-// STUB: responses the browser receives instead of asking the server, by class id.
-// The final grade and the status of each student, and the rule that refuses a
-// report for a class without grades, belong to code that is not available yet,
-// so the "server side" of the report is faked at the HTTP boundary. These tests
-// check how the GUI PRESENTS what the server says; the expected values come from
-// the scenarios, never from the stub.
-interface ReportStub {
-  status: number;
-  body: unknown;
+// Extend the existing World without replacing the other features' World or hooks.
+interface ReportWorld extends IWorld {
+  reportGui?: ReportGuiSession;
 }
-let reportStubs: Map<string, ReportStub>;
 
-// Same convention as the server's error handler: { "error": "<message>" }
-// ATTENTION: the real server must use exactly this text when it implements the rule
-const NO_GRADES_MESSAGE = 'Relatório de desempenho indisponível para turmas sem notas registradas';
+function gui(world: ReportWorld): ReportGuiSession {
+  if (!world.reportGui) throw new Error('Report GUI scenario has no test session');
+  return world.reportGui;
+}
 
-/* ------------------------------ helpers ------------------------------ */
-
-/** Calls the server API. Returns the JSON body, or null when there is none (e.g. 204). */
-const api = async (method: string, path: string, body?: unknown, okStatuses: number[] = []): Promise<any> => {
-  const response = await fetch(`${serverUrl}${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body)
-  });
-  if (!response.ok && !okStatuses.includes(response.status)) {
-    throw new Error(`${method} ${path} failed with ${response.status}: ${await response.text()}`);
-  }
-  const text = await response.text();
-  return text ? JSON.parse(text) : null;
-};
-
-/** "ESS 2025.2" -> topic "ESS", year 2025, semester 2, and the id the server gives such a class. */
-const parseClassName = (className: string) => {
-  const match = /^(.+) (\d{4})\.([12])$/.exec(className);
-  if (!match) {
-    throw new Error(`Class name "${className}" does not follow the pattern "<topic> <year>.<semester>"`);
-  }
-  const [, topic, year, semester] = match;
-  return { topic, year: Number(year), semester: Number(semester), id: `${topic}-${year}-${semester}` };
-};
-
-/** "Approved" -> "APPROVED": the status whose label the interface shows. */
 const statusOfLabel = (label: string): StudentStatus => {
-  const entry = Object.entries(STATUS_LABELS).find(([, shown]) => shown === label);
-  if (!entry) {
-    throw new Error(`Unknown status "${label}"; the interface shows: ${Object.values(STATUS_LABELS).join(', ')}`);
-  }
+  const entry = Object.entries(STATUS_LABELS).find(([, text]) => text === label);
+  if (!entry) throw new Error(`Unknown academic status: ${label}`);
   return entry[0] as StudentStatus;
 };
 
-const deleteClassIfExists = (id: string) =>
-  api('DELETE', `/api/classes/${encodeURIComponent(id)}`, undefined, [404]);
-
-/** The report the (real) server would send for students with these final grades and statuses. */
-const buildReport = (className: string, students: StudentEntry[]): ReportData => {
-  const { topic, year, semester, id } = parseClassName(className);
-  const countOf = (status: StudentStatus) => students.filter(s => s.status === status).length;
-  const total = students.length;
-  return {
-    classId: id,
-    topic,
-    semester,
-    year,
-    totalEnrolled: total,
-    studentsAverage: total === 0 ? 0 : students.reduce((sum, s) => sum + s.finalGrade, 0) / total,
-    approvedCount: countOf('APPROVED'),
-    inFinalCount: countOf('IN_FINAL'),
-    approvedFinalCount: countOf('APPROVED_FINAL'),
-    notApprovedCount: countOf('FAILED'),
-    evaluationPerformance: [],
-    students,
-    generatedAt: new Date()
-  };
-};
-
-/** "bar chart" -> "bar": the view whose toggle button the interface shows. */
 type ReportView = 'table' | 'bar' | 'pie';
-const viewOfLabel = (label: string): ReportView => {
+function viewOfLabel(label: string): ReportView {
   const view = label.toLowerCase().replace(' chart', '');
-  if (view !== 'table' && view !== 'bar' && view !== 'pie') {
-    throw new Error(`Unknown view "${label}"; use "table", "bar chart" or "pie chart"`);
-  }
+  if (view !== 'table' && view !== 'bar' && view !== 'pie') throw new Error(`Unknown report view: ${label}`);
   return view;
-};
+}
+const viewButton = (view: ReportView) => `${REPORT_MODAL} [data-testid="report-view-${view}"]`;
+const chartSelector = (view: 'bar' | 'pie') => `${REPORT_MODAL} [data-testid="status-chart-${view}"]`;
 
-/** Clicks the Report button of the class, without waiting for the report. */
-const clickReportButton = async (className: string) => {
-  const { id } = parseClassName(className);
-  const reportButton = `[data-testid="report-class-${id}"]`;
-  await page.waitForSelector(reportButton);
-  await page.click(reportButton);
-};
+async function waitForView(page: Page, view: ReportView): Promise<void> {
+  await page.waitForFunction(selector => document.querySelector(selector)?.getAttribute('aria-pressed') === 'true', {}, viewButton(view));
+  await page.waitForSelector(view === 'table' ? STATUS_TABLE : chartSelector(view), { visible: true });
+}
 
-/** Waits until the report shows the given view. */
-const waitForView = (view: ReportView) =>
-  page.waitForSelector(view === 'table' ? '[data-testid="status-row-APPROVED"]' : `[data-testid="status-chart-${view}"]`);
+async function selectView(page: Page, view: ReportView): Promise<void> {
+  await page.waitForSelector(viewButton(view), { visible: true });
+  await page.click(viewButton(view));
+  // A valid selection may deliberately show no chart (incomplete distribution).
+  await page.waitForFunction(selector => document.querySelector(selector)?.getAttribute('aria-pressed') === 'true', {}, viewButton(view));
+}
+
+async function selectFilter(page: Page, label: string): Promise<void> {
+  await page.waitForSelector(FILTER, { visible: true });
+  const value = await page.$eval(FILTER, (element, text) =>
+    Array.from((element as HTMLSelectElement).options).find(option => option.textContent?.trim() === text)?.value, label);
+  if (value === undefined) throw new Error(`No filter with label "${label}"`);
+  await page.select(FILTER, value);
+  await page.waitForFunction((selector, expected) => (document.querySelector(selector) as HTMLSelectElement | null)?.value === expected, {}, FILTER, value);
+}
+
+async function enterThreshold(page: Page, text: string): Promise<void> {
+  await page.waitForSelector(THRESHOLD, { visible: true });
+  // Use real keyboard input, including deletion, so React sees the same events as a user.
+  await page.click(THRESHOLD);
+  const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+  await page.keyboard.down(modifier);
+  try {
+    await page.keyboard.press('A');
+  } finally {
+    await page.keyboard.up(modifier);
+  }
+  await page.keyboard.press('Backspace');
+  if (text !== '') await page.keyboard.type(text);
+  expect(await page.$eval(THRESHOLD, element => (element as HTMLInputElement).value)).toBe(text);
+}
+
+async function readRows(page: Page, selector: string): Promise<string[][]> {
+  return page.$$eval(selector, rows => rows.map(row => Array.from(row.querySelectorAll('td')).map(td => (td.textContent ?? '').trim())));
+}
+
+function expectSameRows(actual: string[][], expected: string[][]): void {
+  const order = (a: string[], b: string[]) => JSON.stringify(a).localeCompare(JSON.stringify(b));
+  expect([...actual].sort(order)).toEqual([...expected].sort(order));
+}
+
+async function sectionText(page: Page, heading: string): Promise<string> {
+  return page.$$eval(`${REPORT_MODAL} .report-section`, (sections, title) => {
+    const section = sections.find(s => s.querySelector('h4')?.textContent?.trim() === title);
+    if (!section) throw new Error(`Missing report section: ${title}`);
+    return (section as HTMLElement).innerText;
+  }, heading);
+}
+
+async function expectSectionMessage(page: Page, heading: string, message: string): Promise<void> {
+  await page.waitForFunction((modal, title, text) => Array.from(document.querySelectorAll(`${modal} .report-section`)).some(section =>
+    section.querySelector('h4')?.textContent?.trim() === title && (section as HTMLElement).innerText.includes(text)), {}, REPORT_MODAL, heading, message);
+  expect(await sectionText(page, heading)).toContain(message);
+}
 
 /* ------------------------------- hooks -------------------------------- */
 
-Before({ tags: '@report-gui' }, async function () {
-  createdClassIds = [];
-  reportStubs = new Map();
-  browser = await launch({
-    headless: false, // true for CI
-    slowMo: 50,
-    // Chrome of this machine; set CHROME_PATH to use another one
-    executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
-  });
-  page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 720 });
-
-  // Answers the report request of a stubbed class; everything else goes to the real server
-  await page.setRequestInterception(true);
-  page.on('request', request => {
-    const match = /\/api\/classes\/([^/]+)\/report$/.exec(new URL(request.url()).pathname);
-    const stub = match && reportStubs.get(decodeURIComponent(match[1]));
-    if (stub) {
-      request.respond({
-        status: stub.status,
-        contentType: 'application/json',
-        headers: { 'Access-Control-Allow-Origin': '*' }, // client (3004) and server (3005) differ in origin
-        body: JSON.stringify(stub.body)
-      });
-    } else {
-      request.continue();
-    }
-  });
+Before({ tags: '@report-gui' }, async function (this: ReportWorld) {
+  this.reportGui = new ReportGuiSession();
+  await this.reportGui.start();
 });
 
-After({ tags: '@report-gui' }, async function () {
-  // The server writes every change to server/data/app-data.json, so clean up
-  for (const id of createdClassIds) {
-    await deleteClassIfExists(id).catch(() => undefined);
-  }
-  if (browser) {
-    await browser.close();
+After({ tags: '@report-gui' }, async function (this: ReportWorld, { result }) {
+  try {
+    // Evidence for a failing browser test in the Cucumber HTML/JSON reports.
+    if (result?.status === 'FAILED' && this.reportGui?.page) {
+      try {
+        const screenshot = await this.reportGui.page.screenshot({ type: 'png' });
+        await this.attach(Buffer.from(screenshot), 'image/png');
+      } catch (error) {
+        console.warn('Could not capture the failed report scenario:', error);
+      }
+    }
+  } finally {
+    try {
+      await this.reportGui?.close();
+    } finally {
+      this.reportGui = undefined;
+    }
   }
 });
 
 /* -------------------------------- Given -------------------------------- */
 
-Given('the class {string} has the following students and academic statuses:', async function (className: string, table: DataTable) {
-  const { topic, year, semester, id } = parseClassName(className);
-
-  // The class really exists on the server, so the Classes page lists it with its Report button
-  await deleteClassIfExists(id);
-  await api('POST', '/api/classes', { topic, year, semester });
-  createdClassIds.push(id);
-
-  // Its report is the one for the final grades and statuses of the table
+Given('the class {string} has the following students and academic statuses:', function (this: ReportWorld, className: string, table: DataTable) {
   const students: StudentEntry[] = table.hashes().map((row, index) => ({
-    studentId: `9000000000${index}`,
-    name: row.student,
-    finalGrade: Number(row['final grade']),
-    status: statusOfLabel(row.status)
+    studentId: String(90000000000 + index), name: row.student,
+    finalGrade: Number(row['final grade']), status: statusOfLabel(row.status)
   }));
-  reportStubs.set(id, { status: 200, body: buildReport(className, students) });
+  gui(this).addReport(className, students);
 });
 
-Given('the class {string} has no student grades recorded in the system', async function (className: string) {
-  const { topic, year, semester, id } = parseClassName(className);
-
-  // The class really exists (with no students, hence no grades)
-  await deleteClassIfExists(id);
-  await api('POST', '/api/classes', { topic, year, semester });
-  createdClassIds.push(id);
-
-  // The server refuses to generate its report
-  reportStubs.set(id, { status: 400, body: { error: NO_GRADES_MESSAGE } });
+Given('the class {string} has no student grades recorded in the system', function (this: ReportWorld, className: string) {
+  gui(this).addUngradedClass(className);
 });
 
-// Opened after the setup, so the page loads the class the setup created
-Given('I am at the {string} page', async function (pageName: string) {
-  await page.goto(baseUrl);
-  const tab = `[data-testid="${pageName.toLowerCase()}-tab"]`; // "Classes" -> classes-tab
-  await page.waitForSelector(tab);
-  await page.click(tab);
-  await page.waitForSelector('.classes-container');
+Given('the class {string} has the following performance metrics by goal:', function (this: ReportWorld, className: string, table: DataTable) {
+  gui(this).reportFor(className).evaluationPerformance = table.hashes().map(row => ({
+    goal: row.goal, averageGrade: Number(row.average),
+    gradeDistribution: { MANA: Number(row.MANA), MPA: Number(row.MPA), MA: Number(row.MA) },
+    evaluatedStudents: Number(row['evaluated students'])
+  }));
 });
 
-Given('I am viewing the performance report for class {string} as a {string}', async function (className: string, viewLabel: string) {
-  await clickReportButton(className);
-  await page.waitForSelector('.report-summary'); // the modal first shows "Loading report..."
+Given('the class {string} has no performance metrics by goal available', function (this: ReportWorld, className: string) {
+  gui(this).reportFor(className).evaluationPerformance = [];
+});
+
+Given('the report for class {string} indicates {int} enrolled students', function (this: ReportWorld, className: string, count: number) {
+  gui(this).reportFor(className).totalEnrolled = count;
+});
+
+Given('the performance report for class {string} is not immediately available', function (this: ReportWorld, className: string) {
+  gui(this).holdReport(className);
+});
+
+Given('I am at the {string} page', async function (this: ReportWorld, pageName: string) {
+  await gui(this).openPage(pageName);
+});
+
+Given('I am viewing the performance report for class {string} as a {string}', async function (this: ReportWorld, className: string, viewLabel: string) {
+  const session = gui(this);
+  await session.clickReport(className);
   const view = viewOfLabel(viewLabel);
-  await page.click(`[data-testid="report-view-${view}"]`);
-  await waitForView(view);
+  await selectView(session.page, view);
+  await waitForView(session.page, view);
+});
+
+Given('I have selected the student filter {string}', async function (this: ReportWorld, label: string) {
+  await selectFilter(gui(this).page, label);
+});
+
+Given('I have entered {string} as the grade threshold', async function (this: ReportWorld, threshold: string) {
+  await enterThreshold(gui(this).page, threshold);
 });
 
 /* --------------------------------- When --------------------------------- */
 
-When('I view the performance report for class {string}', async function (className: string) {
-  await clickReportButton(className);
+When('I view the performance report for class {string}', async function (this: ReportWorld, className: string) {
+  await gui(this).clickReport(className);
 });
 
-When('I request to view the performance report as a {string}', async function (viewLabel: string) {
-  await page.click(`[data-testid="report-view-${viewOfLabel(viewLabel)}"]`);
+When('I request to view the performance report as a {string}', async function (this: ReportWorld, viewLabel: string) {
+  await selectView(gui(this).page, viewOfLabel(viewLabel));
+});
+
+When('I filter the students by {string}', async function (this: ReportWorld, label: string) {
+  await selectFilter(gui(this).page, label);
+});
+
+When('I enter {string} as the grade threshold', async function (this: ReportWorld, threshold: string) {
+  await enterThreshold(gui(this).page, threshold);
+});
+
+When('I clear the grade threshold', async function (this: ReportWorld) {
+  await enterThreshold(gui(this).page, '');
+});
+
+When('I close the performance report using {string}', async function (this: ReportWorld, method: string) {
+  const { page } = gui(this);
+  if (method === 'Close button') await page.click(`${REPORT_MODAL} .report-close-btn`);
+  else if (method === 'Escape') await page.keyboard.press('Escape');
+  else throw new Error(`Unknown close method: ${method}`);
+});
+
+When('the requested performance report becomes available', async function (this: ReportWorld) {
+  await gui(this).releaseReport();
 });
 
 /* --------------------------------- Then --------------------------------- */
 
-Then('I should see the performance report for class {string}', async function (className: string) {
+Then('I should see the performance report for class {string}', async function (this: ReportWorld, className: string) {
+  const { page } = gui(this);
   const { topic, year, semester } = parseClassName(className);
-  await page.waitForSelector('[data-testid="report-modal"]');
-  await page.waitForSelector('.report-summary'); // the modal first shows "Loading report..."
-  const title = await page.$eval('[data-testid="report-modal"] h3', el => el.textContent);
-  expect(title).toContain(`Report of ${topic} (${year}.${semester})`);
+  await page.waitForSelector(`${REPORT_MODAL} .report-summary`, { visible: true });
+  expect(await page.$eval(`${REPORT_MODAL} h3`, el => el.textContent?.trim())).toBe(`Report of ${topic} (${year}.${semester})`);
 });
 
-Then('the report should display the students by status:', async function (table: DataTable) {
-  for (const row of table.hashes()) {
-    const selector = `[data-testid="status-row-${statusOfLabel(row.status)}"]`;
-    await page.waitForSelector(selector);
-    const cells = await page.$$eval(`${selector} td`, tds => tds.map(td => (td.textContent ?? '').trim()));
-    expect(cells).toEqual([row.status, row.students, row.percentage]);
-  }
+Then('the report should display the students by status:', async function (this: ReportWorld, table: DataTable) {
+  const { page } = gui(this);
+  await page.waitForSelector(STATUS_TABLE, { visible: true });
+  expectSameRows(await readRows(page, `${STATUS_TABLE} tbody tr`), table.hashes().map(row => [row.status, row.students, row.percentage]));
 });
 
-Then('the report should list the students with their final grades and statuses:', async function (table: DataTable) {
-  await page.waitForSelector('[data-testid="report-student-row"]');
-  const shown: string[][] = await page.$$eval('[data-testid="report-student-row"]', rows =>
-    rows.map(row => Array.from(row.querySelectorAll('td')).map(td => (td.textContent ?? '').trim()))
-  );
-  const expected = table.hashes().map(row => [row.student, row['final grade'], row.status]);
-  // the order of the rows is not part of the requirement
-  expect([...shown].sort()).toEqual([...expected].sort());
+Then('the report should list the students with their final grades and statuses:', async function (this: ReportWorld, table: DataTable) {
+  const { page } = gui(this);
+  await page.waitForSelector(STUDENT_TABLE, { visible: true });
+  expectSameRows(await readRows(page, STUDENT_ROWS), table.hashes().map(row => [row.student, row['final grade'], row.status]));
 });
 
-Then('I should see the error message {string}', async function (message: string) {
-  await page.waitForSelector('[data-testid="error-message"]');
-  const shown = await page.$eval('[data-testid="error-message"]', el => el.textContent);
-  expect(shown).toContain(message);
+Then('I should see the error message {string}', async function (this: ReportWorld, message: string) {
+  const { page } = gui(this);
+  await page.waitForSelector('[data-testid="error-message"]', { visible: true });
+  expect(await page.$eval('[data-testid="error-message"]', el => (el as HTMLElement).innerText)).toContain(message);
 });
 
-Then('I do not see the performance report for class {string}', async function (className: string) {
+Then('I do not see the performance report for class {string}', async function (this: ReportWorld, className: string) {
+  const { page } = gui(this);
   const { topic, year, semester } = parseClassName(className);
-  // the modal opens showing "Loading report..." and closes when the error arrives
-  await page.waitForSelector('[data-testid="report-modal"]', { hidden: true });
-  const text = await page.$eval('body', el => el.textContent ?? '');
-  expect(text).not.toContain(`Report of ${topic} (${year}.${semester})`);
+  await page.waitForSelector(REPORT_MODAL, { hidden: true });
+  expect(await page.$eval('body', el => (el as HTMLElement).innerText)).not.toContain(`Report of ${topic} (${year}.${semester})`);
 });
 
-Then('I should see the performance report displayed as a {string}', async function (viewLabel: string) {
+Then('I should see the performance report displayed as a {string}', async function (this: ReportWorld, viewLabel: string) {
+  const { page } = gui(this);
   const view = viewOfLabel(viewLabel);
-  await waitForView(view);
-  const pressed = await page.$eval(`[data-testid="report-view-${view}"]`, el => el.getAttribute('aria-pressed'));
-  expect(pressed).toBe('true');
-  // and no other chart is shown at the same time
-  for (const other of ['bar', 'pie'].filter(chart => chart !== view)) {
-    expect(await page.$(`[data-testid="status-chart-${other}"]`)).toBeNull();
+  await waitForView(page, view);
+  for (const other of ['table', 'bar', 'pie'] as const) {
+    if (other === view) continue;
+    expect(await page.$(other === 'table' ? STATUS_TABLE : chartSelector(other))).toBeNull();
+    expect(await page.$eval(viewButton(other), el => el.getAttribute('aria-pressed'))).toBe('false');
   }
 });
 
-Then('the chart should represent the students by status as:', async function (table: DataTable) {
+Then('the chart should represent the students by status as:', async function (this: ReportWorld, table: DataTable) {
+  const { page } = gui(this);
   const rows = table.hashes();
   const total = rows.reduce((sum, row) => sum + Number(row.students), 0);
-  const segments = await page.$$eval('[data-testid^="chart-segment-"]', els =>
-    els.map(el => ({
-      testId: el.getAttribute('data-testid') ?? '',
-      tag: el.tagName.toLowerCase(),
-      path: el.getAttribute('d'),
-      count: el.getAttribute('data-count'),
-      percentage: el.getAttribute('data-percentage')
-    }))
-  );
+  expect(total).toBeGreaterThan(0);
+  const isBar = (await page.$(chartSelector('bar'))) !== null;
+  const selector = chartSelector(isBar ? 'bar' : 'pie');
+  await page.waitForSelector(selector, { visible: true });
+  const segments = await page.$$eval(`${selector} [data-testid^="chart-segment-"]`, els => els.map(el => ({
+    id: el.getAttribute('data-testid'), tag: el.tagName.toLowerCase(), path: el.getAttribute('d'),
+    count: el.getAttribute('data-count'), percentage: el.getAttribute('data-percentage'),
+    height: Number(el.getAttribute('height')), y: Number(el.getAttribute('y')), radius: Number(el.getAttribute('r')),
+    label: el.parentElement?.querySelector('text')?.textContent?.trim(),
+    statusLabel: (() => {
+      const text = el.parentElement?.querySelectorAll('text')[1];
+      if (!text) return undefined;
+      const spans = Array.from(text.querySelectorAll('tspan'));
+      return spans.length ? spans.map(span => span.textContent?.trim()).join(' ') : text.textContent?.trim();
+    })()
+  })));
+  // A zero-size pie category has a legend entry but no geometric slice.
+  const drawn = isBar ? rows : rows.filter(row => Number(row.students) > 0);
+  expect(segments.map(s => s.id).sort()).toEqual(drawn.map(row => `chart-segment-${statusOfLabel(row.status)}`).sort());
 
-  for (const row of rows) {
-    const segment = segments.find(s => s.testId === `chart-segment-${statusOfLabel(row.status)}`);
-    expect(segment).toBeDefined();
-    expect(segment!.count).toBe(row.students);
-    expect(segment!.percentage).toBe(row.percentage);
+  // Derive the scale from the rendered axis, not a constant imported from the component.
+  const ticks = isBar ? await page.$$eval(`${selector} line`, lines => lines.map(line => ({
+    y: Number(line.getAttribute('y1')), label: line.parentElement?.querySelector('text')?.textContent?.trim()
+  }))) : [];
+  const baseline = Math.max(...ticks.map(tick => tick.y));
+  const plotHeight = baseline - Math.min(...ticks.map(tick => tick.y));
+  if (isBar) {
+    expect(ticks.map(tick => tick.label).sort()).toEqual(['0%', '25%', '50%', '75%', '100%'].sort());
+    expect(plotHeight).toBeGreaterThan(0);
+    for (const tick of ticks) expect((baseline - tick.y) / plotHeight).toBeCloseTo(parseFloat(tick.label!) / 100, 4);
+  }
+  const arcs = new Map<string, { cx: number; cy: number; sx: number; sy: number; ex: number; ey: number; radius: number }>();
 
-    // A pie slice must also be drawn with the right size: compare its angle with the expected share
+  for (const row of drawn) {
+    const segment = segments.find(s => s.id === `chart-segment-${statusOfLabel(row.status)}`)!;
+    expect(segment.count).toBe(row.students);
+    expect(segment.percentage).toBe(row.percentage);
     const expectedShare = Number(row.students) / total;
-    if (segment!.tag === 'circle') {
-      expect(expectedShare).toBe(1); // a single status holds everyone
-    } else if (segment!.tag === 'path') {
-      const n = '([-+\\d.eE]+)';
-      const match = new RegExp(`^M ${n} ${n} L ${n} ${n} A ${n} ${n} 0 [01] 1 ${n} ${n} Z$`).exec(segment!.path ?? '');
+    if (isBar) {
+      expect(segment.tag).toBe('rect');
+      expect(segment.label).toBe(`${row.students} (${row.percentage})`);
+      expect(segment.statusLabel).toBe(row.status);
+      expect(segment.height / plotHeight).toBeCloseTo(expectedShare, 4);
+      expect(segment.y + segment.height).toBeCloseTo(baseline, 4);
+    } else if (segment.tag === 'circle') {
+      expect(expectedShare).toBe(1);
+      expect(segment.radius).toBeGreaterThan(0);
+    } else {
+      expect(segment.tag).toBe('path');
+      // Inspect the angle and arc flag of the actual SVG slice.
+      const number = '([-+\\d.eE]+)';
+      const match = new RegExp(`^M ${number} ${number} L ${number} ${number} A ${number} ${number} 0 ([01]) 1 ${number} ${number} Z$`).exec(segment.path ?? '');
       expect(match).not.toBeNull();
-      const [cx, cy, sx, sy, , , ex, ey] = match!.slice(1).map(Number);
+      const [cx, cy, sx, sy, rx, ry, flag, ex, ey] = match!.slice(1).map(Number);
       const sweep = (Math.atan2(ey - cy, ex - cx) - Math.atan2(sy - cy, sx - cx) + 2 * Math.PI) % (2 * Math.PI);
-      expect(Math.abs(sweep / (2 * Math.PI) - expectedShare)).toBeLessThan(0.01);
+      expect(sweep / (2 * Math.PI)).toBeCloseTo(expectedShare, 4);
+      expect(flag).toBe(expectedShare > 0.5 ? 1 : 0);
+      expect(rx).toBeGreaterThan(0);
+      expect(ry).toBeCloseTo(rx, 4);
+      expect(Math.hypot(sx - cx, sy - cy)).toBeCloseTo(rx, 4);
+      expect(Math.hypot(ex - cx, ey - cy)).toBeCloseTo(rx, 4);
+      arcs.set(segment.id!, { cx, cy, sx, sy, ex, ey, radius: rx });
     }
   }
+  if (!isBar) {
+    // A pie is a contiguous partition: no overlapping or disconnected slices.
+    if (arcs.size > 0) {
+      const ordered = segments.map(segment => arcs.get(segment.id!)!);
+      ordered.forEach((arc, index) => {
+        const next = ordered[(index + 1) % ordered.length];
+        expect(arc.cx).toBeCloseTo(next.cx, 4);
+        expect(arc.cy).toBeCloseTo(next.cy, 4);
+        expect(arc.radius).toBeCloseTo(next.radius, 4);
+        expect(arc.ex).toBeCloseTo(next.sx, 4);
+        expect(arc.ey).toBeCloseTo(next.sy, 4);
+      });
+    }
+    const legend = await page.$$eval(`${REPORT_MODAL} .report-chart-legend li`, items => items.map(item => (item.textContent ?? '').trim()));
+    expect(legend.sort()).toEqual(rows.map(row => `${row.status}: ${row.students} (${row.percentage})`).sort());
+  }
+});
 
-  // The pie chart also has a legend that the professor reads
-  const legend = await page.$$eval('.report-chart-legend li', items => items.map(item => (item.textContent ?? '').trim()));
-  if (legend.length > 0) {
-    for (const row of rows) {
-      expect(legend).toContain(`${row.status}: ${row.students} (${row.percentage})`);
-    }
-  }
+Then('the report summary should show {int} enrolled students', async function (this: ReportWorld, count: number) {
+  const { page } = gui(this);
+  await page.waitForSelector(`${REPORT_MODAL} .report-summary`, { visible: true });
+  expect(await page.$eval(`${REPORT_MODAL} .report-summary`, el => (el as HTMLElement).innerText.trim())).toBe(`Enrolled Students: ${count}`);
+});
+
+Then('the class average should not be displayed in the report summary', async function (this: ReportWorld) {
+  expect(await gui(this).page.$eval(`${REPORT_MODAL} .report-summary`, el => (el as HTMLElement).innerText)).not.toContain('Class Average');
+});
+
+Then('the student table should display the class average {float} as its first row', async function (this: ReportWorld, average: number) {
+  const { page } = gui(this);
+  await page.waitForSelector(STUDENT_TABLE, { visible: true });
+  const rows = await readRows(page, `${STUDENT_TABLE} tbody tr`);
+  expect(rows[0]).toEqual(['Class Average', average.toFixed(1), '']);
+  expect(rows.filter(row => row[0] === 'Class Average')).toHaveLength(1);
+});
+
+Then('the class average row should be visually highlighted', async function (this: ReportWorld) {
+  const colors = await gui(this).page.$eval(STUDENT_TABLE, table => {
+    const average = table.querySelector('tbody tr:first-child td')!;
+    const student = table.querySelector('[data-testid="report-student-row"] td')!;
+    return { averageBackground: getComputedStyle(average).backgroundColor, studentBackground: getComputedStyle(student).backgroundColor,
+      weight: Number(getComputedStyle(average).fontWeight) };
+  });
+  expect(colors.averageBackground).not.toBe(colors.studentBackground);
+  expect(colors.weight).toBeGreaterThanOrEqual(600);
+});
+
+Then('the report should show its generation date and time as {string}', async function (this: ReportWorld, date: string) {
+  const { page } = gui(this);
+  await page.waitForSelector(`${REPORT_MODAL} .report-footer`, { visible: true });
+  const expected = await page.evaluate(value => new Date(value).toLocaleString(), date);
+  expect(await page.$eval(`${REPORT_MODAL} .report-footer`, el => (el as HTMLElement).innerText.trim())).toBe(`Generated at ${expected}`);
+});
+
+Then('the student filter should be {string}', async function (this: ReportWorld, label: string) {
+  expect(await gui(this).page.$eval(FILTER, el => (el as HTMLSelectElement).selectedOptions[0]?.textContent?.trim())).toBe(label);
+});
+
+Then('the student list should show {int} of {int} students', async function (this: ReportWorld, shown: number, total: number) {
+  const { page } = gui(this);
+  expect(await page.$eval(`${REPORT_MODAL} .report-filter-count`, el => (el as HTMLElement).innerText.trim())).toBe(`Showing ${shown} of ${total}`);
+  expect(await page.$$(STUDENT_ROWS)).toHaveLength(shown);
+});
+
+Then('the student list should contain exactly {string}', async function (this: ReportWorld, names: string) {
+  const expected = names ? names.split(',').map(name => name.trim()) : [];
+  const actual = (await readRows(gui(this).page, STUDENT_ROWS)).map(row => row[0]);
+  expect(actual.sort()).toEqual(expected.sort());
+});
+
+Then('the report should display the performance by goal:', async function (this: ReportWorld, table: DataTable) {
+  const { page } = gui(this);
+  await page.waitForSelector(GOAL_TABLE, { visible: true });
+  expect(await page.$$eval(`${GOAL_TABLE} th`, cells => cells.map(cell => cell.textContent?.trim()))).toEqual(
+    ['Goal', 'Average', 'Grade Distribution', 'Evaluated Students', 'MANA', 'MPA', 'MA']);
+  expectSameRows(await readRows(page, `${GOAL_TABLE} tbody tr`), table.hashes().map(row =>
+    [row.goal, row.average, row.MANA, row.MPA, row.MA, row['evaluated students']]));
+});
+
+Then('the performance by goal section should show {string}', async function (this: ReportWorld, message: string) {
+  await expectSectionMessage(gui(this).page, 'Performance by Goal', message);
+});
+
+Then('no performance by goal table should be displayed', async function (this: ReportWorld) {
+  expect(await gui(this).page.$(GOAL_TABLE)).toBeNull();
+});
+
+Then('the status table should not be displayed', async function (this: ReportWorld) {
+  expect(await gui(this).page.$(STATUS_TABLE)).toBeNull();
+});
+
+Then('the students section should show {string}', async function (this: ReportWorld, message: string) {
+  await expectSectionMessage(gui(this).page, 'Students', message);
+});
+
+Then('no student rows should be displayed', async function (this: ReportWorld) {
+  expect(await gui(this).page.$$(STUDENT_ROWS)).toHaveLength(0);
+});
+
+Then('the grade threshold should be empty', async function (this: ReportWorld) {
+  expect(await gui(this).page.$eval(THRESHOLD, el => (el as HTMLInputElement).value)).toBe('');
+});
+
+Then('the threshold validation message should not be displayed', async function (this: ReportWorld) {
+  expect(await gui(this).page.$(`${REPORT_MODAL} #report-threshold-error`)).toBeNull();
+});
+
+Then('the grade threshold field should not be displayed', async function (this: ReportWorld) {
+  expect(await gui(this).page.$(THRESHOLD)).toBeNull();
+});
+
+Then('I should remain at the {string} page', async function (this: ReportWorld, name: string) {
+  const { page } = gui(this);
+  expect(await page.$eval(`[data-testid="${name.toLowerCase()}-tab"]`, el => el.classList.contains('active'))).toBe(true);
+  if (name === 'Classes') await page.waitForSelector('.classes-container', { visible: true });
+});
+
+Then('the Report button for class {string} should have focus', async function (this: ReportWorld, className: string) {
+  const { page } = gui(this);
+  await page.waitForFunction(selector => document.activeElement === document.querySelector(selector), {}, reportButton(className));
+  expect(await page.$eval(reportButton(className), el => document.activeElement === el)).toBe(true);
+});
+
+Then('the report should show {string}', async function (this: ReportWorld, message: string) {
+  const { page } = gui(this);
+  await page.waitForSelector(`${REPORT_MODAL} .report-loading`, { visible: true });
+  expect(await page.$eval(`${REPORT_MODAL} .report-loading`, el => (el as HTMLElement).innerText.trim())).toBe(message);
+});
+
+Then('no report summary should be displayed', async function (this: ReportWorld) {
+  expect(await gui(this).page.$(`${REPORT_MODAL} .report-summary`)).toBeNull();
+});
+
+Then('the loading message should no longer be displayed', async function (this: ReportWorld) {
+  expect(await gui(this).page.$(`${REPORT_MODAL} .report-loading`)).toBeNull();
+});
+
+Then('the status section should show {string}', async function (this: ReportWorld, message: string) {
+  await expectSectionMessage(gui(this).page, 'Students by Status', message);
+});
+
+Then('no pie chart should be displayed', async function (this: ReportWorld) {
+  const { page } = gui(this);
+  expect(await page.$(chartSelector('pie'))).toBeNull();
+  expect(await page.$eval(viewButton('pie'), el => el.getAttribute('aria-pressed'))).toBe('true');
 });
